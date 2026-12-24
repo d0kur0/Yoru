@@ -110,12 +110,12 @@ func TestRouteSetKeywordsCompileAndRoundTrip(t *testing.T) {
 	c.Sets = []RouteSet{
 		{ID: "sites", Name: "VPN sites", Enabled: true, Domains: []string{"+.example.com"}, Keywords: []string{"ubisoft", "chatgpt"}, Action: "PROXY", RealIP: true, Resolvers: []string{"9.9.9.9"}},
 		{ID: "direct", Name: "Direct sites", Enabled: true, Domains: []string{"+.ru"}, Action: "DIRECT"},
-		{ID: "apps", Name: "VPN apps", Enabled: true, Processes: []string{"chrome.exe"}, Action: "PROXY"},
+		{ID: "apps", Name: "VPN apps", Enabled: true, Processes: []string{"chrome.exe", "*telegram*", "/Applications/Google Chrome.app/*"}, Action: "PROXY"},
 	}
 	c.Rules = nil
 	c.DefaultAction = "PROXY"
 	got := compiled(t, c)
-	want := []string{"DOMAIN-SUFFIX,example.com,PROXY", "DOMAIN-KEYWORD,ubisoft,PROXY", "DOMAIN-KEYWORD,chatgpt,PROXY", "DOMAIN-SUFFIX,ru,DIRECT", "PROCESS-NAME,chrome.exe,PROXY", "MATCH,PROXY"}
+	want := []string{"DOMAIN-SUFFIX,example.com,PROXY", "DOMAIN-KEYWORD,ubisoft,PROXY", "DOMAIN-KEYWORD,chatgpt,PROXY", "DOMAIN-SUFFIX,ru,DIRECT", "PROCESS-NAME,chrome.exe,PROXY", "PROCESS-NAME-WILDCARD,*telegram*,PROXY", "PROCESS-PATH-WILDCARD,/Applications/Google Chrome.app/*,PROXY", "MATCH,PROXY"}
 	if !reflect.DeepEqual(got.Rules, want) {
 		t.Fatalf("priority or type changed: %v", got.Rules)
 	}

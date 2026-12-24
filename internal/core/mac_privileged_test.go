@@ -253,3 +253,149 @@ func TestPrivilegedValidationFailureCleansRuntime(t *testing.T) {
 		t.Fatal("validation failure left private files")
 	}
 }
+
+func TestLaunchDaemonPlistRendering(t *testing.T) {
+	plist := string(renderLaunchDaemonPlist("/Library/Application Support/Yoru/yoru-helper", 501))
+	for _, want := range []string{
+		"<string>local.yoru.helper</string>",
+		"<string>/Library/Application Support/Yoru/yoru-helper</string>",
+		"<string>--privileged-core-daemon</string>",
+		"<string>--uid</string>",
+		"<string>501</string>",
+		"<key>RunAtLoad</key>",
+		"<key>KeepAlive</key>",
+	} {
+		if !strings.Contains(plist, want) {
+			t.Fatalf("plist missing %q:\n%s", want, plist)
+		}
+	}
+}
+
+func TestPrivilegedDaemonHelloSequentialSessionsAndPeerAuth(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var (
+		mu       sync.Mutex
+		children []*privilegedTestChild
+		reject   bool
+	)
+	runner := &multiSessionTestRunner{onStart: func() *privilegedTestChild {
+		c := &privilegedTestChild{done: make(chan struct{}), stopped: make(chan struct{})}
+		mu.Lock()
+		children = append(children, c)
+		mu.Unlock()
+		return c
+	}}
+	root := t.TempDir()
+	done := make(chan error, 1)
+	go func() {
+		done <- servePrivilegedDaemon(ctx, listener, func(net.Conn) error {
+			mu.Lock()
+			r := reject
+			mu.Unlock()
+			if r {
+				return errors.New("denied")
+			}
+			return nil
+		}, root, func(context.Context, Installation) ([]byte, error) { return []byte("safe core"), nil }, runner)
+	}()
+
+	// 1. Hello handshake succeeds.
+	c1, err := net.Dial("tcp", listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (&privilegedWire{conn: c1}).send(privilegedFrame{Kind: "hello"}); err != nil {
+		t.Fatal(err)
+	}
+	hello, err := readPrivilegedFrame(c1)
+	_ = c1.Close()
+	if err != nil || hello.Kind != "hello" || hello.Protocol != privilegedProtocolVersion {
+		t.Fatalf("unexpected hello reply: %+v err=%v", hello, err)
+	}
+
+	// 2. Start first session without re-prompting, then start second session (should stop first).
+	startSession := func() net.Conn {
+		c, err := net.Dial("tcp", listener.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := privilegedTestRequest()
+		if err := (&privilegedWire{conn: c}).send(privilegedFrame{Kind: "start", Request: &req}); err != nil {
+			t.Fatal(err)
+		}
+		for {
+			f, err := readPrivilegedFrame(c)
+			if err != nil {
+				t.Fatalf("reading startup frames: %v", err)
+			}
+			if f.Kind == "started" {
+				return c
+			}
+		}
+	}
+	s1 := startSession()
+	defer s1.Close()
+	s2 := startSession()
+	defer s2.Close()
+
+	mu.Lock()
+	if len(children) != 2 {
+		mu.Unlock()
+		t.Fatalf("expected 2 child starts, got %d", len(children))
+	}
+	firstChild, secondChild := children[0], children[1]
+	mu.Unlock()
+
+	select {
+	case <-firstChild.stopped:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first session was not stopped when second started")
+	}
+
+	// 3. Peer rejection closes connection cleanly.
+	mu.Lock()
+	reject = true
+	mu.Unlock()
+	c3, err := net.Dial("tcp", listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = (&privilegedWire{conn: c3}).send(privilegedFrame{Kind: "hello"})
+	if _, err := readPrivilegedFrame(c3); err == nil {
+		t.Fatal("rejected peer received a response")
+	}
+	_ = c3.Close()
+
+	// 4. Stopping second session and shutting down daemon cleans everything up.
+	_ = (&privilegedWire{conn: s2}).send(privilegedFrame{Kind: "stop"})
+	select {
+	case <-secondChild.stopped:
+	case <-time.After(2 * time.Second):
+		t.Fatal("second session did not stop")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("daemon exited with error: %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("daemon did not shut down")
+	}
+}
+
+type multiSessionTestRunner struct {
+	onStart func() *privilegedTestChild
+}
+
+func (r *multiSessionTestRunner) Validate(context.Context, string, []string) error { return nil }
+func (r *multiSessionTestRunner) Start(_ string, _ []string, w io.Writer) (Process, error) {
+	_, _ = w.Write([]byte("daemon core log\n"))
+	return r.onStart(), nil
+}

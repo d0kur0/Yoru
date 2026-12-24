@@ -32,5 +32,19 @@ export async function prepare(_config, { nextRelease }) {
 }
 
 export function generateNotes() {
-  return '### Installers\n\nWindows x64: `-setup.exe`. macOS: choose `arm64` for Apple Silicon or `x64` for Intel, open the DMG and drag Yoru to Applications.\n\nThese builds are unsigned (macOS uses an ad-hoc signature), without Apple notarization. The operating system may require approval to launch them. SHA-256 checksums are attached.';
+  return [
+    '### Installers',
+    '',
+    'Windows x64: `-setup.exe`. macOS: choose `arm64` for Apple Silicon or `x64` for Intel, open the DMG and drag `Yoru.app` to Applications.',
+    '',
+    '#### macOS first launch',
+    '',
+    'These open-source builds are unsigned (macOS uses an ad-hoc signature without Apple notarization), so macOS Gatekeeper blocks the first launch. After moving `Yoru.app` to `/Applications`, run once in Terminal:',
+    '',
+    '```sh',
+    'xattr -dr com.apple.quarantine /Applications/Yoru.app',
+    '```',
+    '',
+    'SHA-256 checksums are attached in `SHA256SUMS.txt`.',
+  ].join('\n');
 }

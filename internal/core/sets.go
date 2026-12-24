@@ -176,6 +176,9 @@ func (c Config) expanded() Config {
 			if strings.ContainsAny(p, "/\\") {
 				typ = "PROCESS-PATH"
 			}
+			if strings.ContainsAny(p, "*?") {
+				typ += "-WILDCARD"
+			}
 			ordered = append(ordered, Rule{Type: typ, Value: p, Action: s.Action})
 		}
 		for _, cidr := range s.CIDRs {

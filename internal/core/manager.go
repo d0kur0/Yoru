@@ -215,7 +215,8 @@ func (m *Manager) startLocked(ctx context.Context) (err error) {
 	}
 	m.secret = hex.EncodeToString(secret)
 	address := fmt.Sprintf("127.0.0.1:%d", controller)
-	config, e := m.config.YAML(address, m.secret, port)
+	runtimeConfig := adaptRuntimeConfig(m.config)
+	config, e := runtimeConfig.YAML(address, m.secret, port)
 	if e != nil {
 		return e
 	}
@@ -236,7 +237,7 @@ func (m *Manager) startLocked(ctx context.Context) (err error) {
 	var p Process
 	privileged := m.needsPrivilegedCore(m.config)
 	if privileged {
-		p, e = m.runner.(PrivilegedRunner).StartPrivileged(ctx, i, m.config, address, m.secret, port, m.log)
+		p, e = m.runner.(PrivilegedRunner).StartPrivileged(ctx, i, runtimeConfig, address, m.secret, port, m.log)
 	} else {
 		p, e = m.runner.Start(i.Path, []string{"-d", runDir, "-f", configPath}, m.log)
 	}

@@ -40,7 +40,7 @@ func (m *Manager) reloadConfig(ctx context.Context, c Config) error {
 		return err
 	}
 	document := func(config Config) (map[string]any, error) {
-		data, err := config.YAML(strings.TrimPrefix(m.endpoint, "http://"), m.secret, before.MixedPort)
+		data, err := adaptRuntimeConfig(config).YAML(strings.TrimPrefix(m.endpoint, "http://"), m.secret, before.MixedPort)
 		if err != nil {
 			return nil, err
 		}

@@ -9,6 +9,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -31,8 +32,23 @@ type PrivilegedRunner interface {
 	StartPrivileged(context.Context, Installation, Config, string, string, int, io.Writer) (Process, error)
 }
 
-const privilegedCoreFlag = "--privileged-core-session"
-const maxPrivilegedFrame = 2 << 20
+const (
+	privilegedProtocolVersion = 1
+	privilegedCoreFlag        = "--privileged-core-session"
+	privilegedDaemonFlag      = "--privileged-core-daemon"
+	privilegedInstallFlag     = "--install-privileged-daemon"
+	privilegedUninstallFlag   = "--uninstall-privileged-daemon"
+	macHelperLabel            = "local.yoru.helper"
+	macHelperDir              = "/Library/Application Support/Yoru"
+	macHelperBin              = "/Library/Application Support/Yoru/yoru-helper"
+	macHelperPlist            = "/Library/LaunchDaemons/local.yoru.helper.plist"
+	macHelperSocket           = "/private/var/run/yoru-helper.sock"
+	maxPrivilegedFrame        = 2 << 20
+)
+
+func isPrivilegedFlag(arg string) bool {
+	return arg == privilegedCoreFlag || arg == privilegedDaemonFlag || arg == privilegedInstallFlag || arg == privilegedUninstallFlag
+}
 
 type privilegedRequest struct {
 	Installation Installation `json:"installation"`
@@ -43,10 +59,61 @@ type privilegedRequest struct {
 }
 
 type privilegedFrame struct {
-	Kind    string             `json:"kind"`
-	Request *privilegedRequest `json:"request,omitempty"`
-	Data    []byte             `json:"data,omitempty"`
-	Error   string             `json:"error,omitempty"`
+	Kind           string             `json:"kind"`
+	Request        *privilegedRequest `json:"request,omitempty"`
+	Data           []byte             `json:"data,omitempty"`
+	Error          string             `json:"error,omitempty"`
+	Protocol       int                `json:"protocol,omitempty"`
+	BundledVersion string             `json:"bundledVersion,omitempty"`
+	BundledSHA256  string             `json:"bundledSHA256,omitempty"`
+}
+
+func bundledManifest() (BundleManifest, bool) {
+	prefix := "payload/" + runtime.GOOS + "-" + runtime.GOARCH
+	metadata, err := bundled.Files.ReadFile(prefix + ".json")
+	if err != nil {
+		return BundleManifest{}, false
+	}
+	var m BundleManifest
+	if json.Unmarshal(metadata, &m) != nil || m.Version == "" || m.SHA256 == "" {
+		return BundleManifest{}, false
+	}
+	return m, true
+}
+
+func daemonSupportsInstallation(hello privilegedFrame, inst Installation) bool {
+	if hello.Kind != "hello" || hello.Protocol != privilegedProtocolVersion {
+		return false
+	}
+	if m, ok := bundledManifest(); ok && m.Version == inst.Version && m.SHA256 == inst.SHA256 {
+		return hello.BundledVersion == inst.Version && hello.BundledSHA256 == inst.SHA256
+	}
+	return true
+}
+
+func renderLaunchDaemonPlist(binaryPath string, uid uint32) []byte {
+	var escaped bytes.Buffer
+	_ = xml.EscapeText(&escaped, []byte(binaryPath))
+	return []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>` + macHelperLabel + `</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>` + escaped.String() + `</string>
+		<string>` + privilegedDaemonFlag + `</string>
+		<string>--uid</string>
+		<string>` + strconv.FormatUint(uint64(uid), 10) + `</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+</dict>
+</plist>
+`)
 }
 
 type privilegedWire struct {
@@ -385,6 +452,114 @@ func runPrivilegedSession(parent context.Context, conn net.Conn, request privile
 	}
 	_ = wire.send(result)
 	return nil
+}
+
+type activeDaemonSession struct {
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+// servePrivilegedDaemon accepts persistent helper connections over a root-owned
+// Unix socket, authenticating each peer and serializing active TUN sessions.
+func servePrivilegedDaemon(ctx context.Context, listener net.Listener, verifyPeer func(net.Conn) error, tempRoot string, resolve privilegedBinaryResolver, runner Runner) error {
+	var (
+		mu     sync.Mutex
+		active *activeDaemonSession
+		wg     sync.WaitGroup
+	)
+	stopActive := func() {
+		mu.Lock()
+		prev := active
+		mu.Unlock()
+		if prev == nil {
+			return
+		}
+		prev.cancel()
+		select {
+		case <-prev.done:
+		case <-time.After(7 * time.Second):
+		}
+	}
+	go func() {
+		<-ctx.Done()
+		_ = listener.Close()
+		stopActive()
+	}()
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			if ctx.Err() != nil {
+				wg.Wait()
+				return nil
+			}
+			continue
+		}
+		wg.Add(1)
+		go func(c net.Conn) {
+			defer wg.Done()
+			defer c.Close()
+			if verifyPeer != nil {
+				if err := verifyPeer(c); err != nil {
+					return
+				}
+			}
+			_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
+			f, err := readPrivilegedFrame(c)
+			if err != nil {
+				return
+			}
+			_ = c.SetReadDeadline(time.Time{})
+			wire := &privilegedWire{conn: c}
+			if f.Kind == "hello" {
+				reply := privilegedFrame{Kind: "hello", Protocol: privilegedProtocolVersion}
+				if m, ok := bundledManifest(); ok {
+					reply.BundledVersion = m.Version
+					reply.BundledSHA256 = m.SHA256
+				}
+				_ = wire.send(reply)
+				return
+			}
+			if f.Kind != "start" || f.Request == nil || f.Request.Installation.Path != "" {
+				_ = wire.send(privilegedFrame{Kind: "exit", Error: "Некорректный запрос запуска TUN"})
+				return
+			}
+			// Cancel any previous session and wait for it to release TUN/ports.
+			for {
+				mu.Lock()
+				prev := active
+				if prev == nil {
+					sessionCtx, sessionCancel := context.WithCancel(ctx)
+					current := &activeDaemonSession{cancel: sessionCancel, done: make(chan struct{})}
+					active = current
+					mu.Unlock()
+					defer func() {
+						sessionCancel()
+						mu.Lock()
+						if active == current {
+							active = nil
+						}
+						mu.Unlock()
+						close(current.done)
+					}()
+					if err := runPrivilegedSession(sessionCtx, c, *f.Request, tempRoot, resolve, runner); err != nil {
+						_ = wire.send(privilegedFrame{Kind: "exit", Error: err.Error()})
+					}
+					return
+				}
+				mu.Unlock()
+				prev.cancel()
+				select {
+				case <-prev.done:
+				case <-ctx.Done():
+					_ = wire.send(privilegedFrame{Kind: "exit", Error: "Помощник TUN остановлен"})
+					return
+				case <-time.After(7 * time.Second):
+					_ = wire.send(privilegedFrame{Kind: "exit", Error: "Предыдущая сессия TUN не завершилась вовремя"})
+					return
+				}
+			}
+		}(conn)
+	}
 }
 
 type privilegedProcess struct {

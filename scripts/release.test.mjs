@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { analyzeCommits } from '@semantic-release/commit-analyzer';
 import { generateNotes } from '@semantic-release/release-notes-generator';
 import { analysisPlugins } from '../release.config.mjs';
+import { generateNotes as generateInstallerNotes } from './release-plugin.mjs';
 
 for (const [message, expected] of [
   ['fix: correct latency', 'patch'],
@@ -28,4 +29,9 @@ test('release preset renders notes with the installed changelog writer', async (
   });
   assert.match(notes, /support desktop installers/);
   assert.match(notes, /1\.0\.0/);
+});
+
+test('installer release notes include macOS quarantine bypass command', () => {
+  const notes = generateInstallerNotes();
+  assert.match(notes, /xattr -dr com\.apple\.quarantine \/Applications\/Yoru\.app/);
 });
