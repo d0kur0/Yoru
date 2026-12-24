@@ -33,7 +33,7 @@ type PrivilegedRunner interface {
 }
 
 const (
-	privilegedProtocolVersion = 1
+	privilegedProtocolVersion = 2
 	privilegedCoreFlag        = "--privileged-core-session"
 	privilegedDaemonFlag      = "--privileged-core-daemon"
 	privilegedInstallFlag     = "--install-privileged-daemon"
@@ -431,6 +431,8 @@ func runPrivilegedSession(parent context.Context, conn net.Conn, request privile
 	if err != nil {
 		return err
 	}
+	cleanupHooks := attachPrivilegedTUNHooks(ctx, request.Config)
+	defer cleanupHooks()
 	done := make(chan error, 1)
 	go func() { done <- child.Wait() }()
 	if err = wire.send(privilegedFrame{Kind: "started"}); err != nil {

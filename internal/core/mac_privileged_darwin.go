@@ -313,6 +313,7 @@ func installPrivilegedDaemon(uid uint32) error {
 }
 
 func uninstallPrivilegedDaemon() error {
+	clearMacTUNDNS()
 	_ = exec.Command("/bin/launchctl", "bootout", "system/"+macHelperLabel).Run()
 	var errs error
 	for _, p := range []string{macHelperPlist, macHelperBin, macHelperSocket} {
@@ -324,6 +325,8 @@ func uninstallPrivilegedDaemon() error {
 }
 
 func runPrivilegedDaemonMain(allowedUID uint32) error {
+	clearMacTUNDNS()
+	defer clearMacTUNDNS()
 	if info, err := os.Lstat(macHelperSocket); err == nil {
 		if info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 			return errors.New("Недопустимый файл сокета помощника TUN")
