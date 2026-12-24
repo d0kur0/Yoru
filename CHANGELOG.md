@@ -1,3 +1,29 @@
+## [1.6.0](https://github.com/d0kur0/Yoru/compare/v1.5.4...v1.6.0) (2026-12-24)
+
+### Features
+
+* **macos:** add persistent LaunchDaemon helper, Cisco DNS interface detection, and wildcard set processes ([dd49ef7](https://github.com/d0kur0/Yoru/commit/dd49ef780e4aa2c35ab89b35bdfc11bc3bdfb86c))
+
+### Bug Fixes
+
+* **macos:** route macOS system DNS through Yoru TUN ahead of Cisco AnyConnect ([dd2ca8e](https://github.com/d0kur0/Yoru/commit/dd2ca8e0b1c38cf003ff4c097153b4493b9e14b6))
+* **ui:** fix route set list Add button and mention process wildcards ([a4dbf4e](https://github.com/d0kur0/Yoru/commit/a4dbf4e1589be26469f7b3e5e5e1740f2cbbe828))
+
+
+### Installers
+
+Windows x64: `-setup.exe`. macOS: choose `arm64` for Apple Silicon or `x64` for Intel, open the DMG and drag `Yoru.app` to Applications.
+
+#### macOS first launch
+
+These open-source builds are unsigned (macOS uses an ad-hoc signature without Apple notarization), so macOS Gatekeeper blocks the first launch. After moving `Yoru.app` to `/Applications`, run once in Terminal:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Yoru.app
+```
+
+SHA-256 checksums are attached in `SHA256SUMS.txt`.
+
 ## [1.5.4](https://github.com/d0kur0/Yoru/compare/v1.5.3...v1.5.4) (2026-11-19)
 
 ### Bug Fixes
