@@ -43,6 +43,8 @@ type Manager struct {
 	tunnelSig        func() string
 	dnsWatchEnabled  bool
 	dnsWatchCancel   context.CancelFunc
+	tunHookCancel    context.CancelFunc
+	tunHookCleanup   func()
 	restoreProxy     func() error
 	platform         Platform
 	log              *rotatingLog
@@ -250,6 +252,11 @@ func (m *Manager) startLocked(ctx context.Context) (err error) {
 	if e != nil {
 		return fmt.Errorf("Не удалось запустить Mihomo: %w", e)
 	}
+	if !privileged && m.platform.IsElevated() {
+		hookCtx, hookCancel := context.WithCancel(m.lifetime)
+		m.tunHookCancel = hookCancel
+		m.tunHookCleanup = attachPrivilegedTUNHooks(hookCtx, runtimeConfig)
+	}
 	m.process = p
 	m.privilegedCore = privileged
 	m.done = make(chan struct{})
@@ -265,6 +272,7 @@ func (m *Manager) startLocked(ctx context.Context) (err error) {
 			return
 		}
 		m.stopRuntimeDNSWatcherLocked()
+		m.clearTUNHooksLocked()
 		m.process = nil
 		m.privilegedCore = false
 		m.endpoint = ""
@@ -327,9 +335,21 @@ func (m *Manager) startLocked(ctx context.Context) (err error) {
 	m.startRuntimeDNSWatcherLocked(p, done)
 	return nil
 }
+func (m *Manager) clearTUNHooksLocked() {
+	if m.tunHookCancel != nil {
+		m.tunHookCancel()
+		m.tunHookCancel = nil
+	}
+	if m.tunHookCleanup != nil {
+		cleanup := m.tunHookCleanup
+		m.tunHookCleanup = nil
+		cleanup()
+	}
+}
 func (m *Manager) stop() error {
 	var result error
 	m.stopRuntimeDNSWatcherLocked()
+	m.clearTUNHooksLocked()
 	// Stop sending applications to the local proxy while it is still available.
 	if m.restoreProxy != nil {
 		result = errors.Join(result, m.restoreProxy())
