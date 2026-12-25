@@ -82,18 +82,42 @@ func linuxResolvBackupPath() string {
 	return linuxResolvBackupTmp
 }
 
-func applyLinuxResolvConfFallback() bool {
-	linuxResolvMu.Lock()
-	defer linuxResolvMu.Unlock()
-	if target, err := os.Readlink(linuxResolvConf); err == nil && strings.Contains(target, "systemd/resolve") {
+func isResolvConfUsingSystemdResolved() bool {
+	target, err := os.Readlink(linuxResolvConf)
+	if err != nil || !strings.Contains(target, "systemd/resolve") {
 		return false
 	}
-	backupPath := linuxResolvBackupPath()
+	data, err := os.ReadFile(linuxResolvConf)
+	if err != nil {
+		return false
+	}
+	return resolvConfUsesLoopbackStub(data)
+}
+
+func removeLinuxResolvBackupsLocked() {
+	for _, backupPath := range []string{linuxResolvBackup, linuxResolvBackupTmp} {
+		_ = os.Remove(backupPath)
+	}
+}
+
+// syncLinuxResolvConf ensures /etc/resolv.conf sends queries to Yoru's Fake-IP
+// DNS whenever /etc/resolv.conf does not point at systemd-resolved's stub
+// (e.g. non-systemd distros, Alpine/BusyBox, or when Cisco / OpenConnect's
+// vpnc-script overwrote /etc/resolv.conf with static corporate nameservers).
+func syncLinuxResolvConf(resolvedActive bool) bool {
+	linuxResolvMu.Lock()
+	defer linuxResolvMu.Unlock()
+	if resolvedActive && isResolvConfUsingSystemdResolved() {
+		removeLinuxResolvBackupsLocked()
+		return false
+	}
 	current, err := os.ReadFile(linuxResolvConf)
-	if err == nil && !bytes.Contains(current, []byte(linuxResolvMarker)) {
-		if _, statErr := os.Stat(backupPath); os.IsNotExist(statErr) {
-			_ = os.WriteFile(backupPath, current, 0644)
-		}
+	if err == nil && bytes.Contains(current, []byte(linuxResolvMarker)) {
+		return true
+	}
+	backupPath := linuxResolvBackupPath()
+	if err == nil {
+		_ = os.WriteFile(backupPath, current, 0644)
 	}
 	content := linuxResolvMarker + "\nnameserver " + linuxFakeIPNameserver + "\n"
 	return os.WriteFile(linuxResolvConf, []byte(content), 0644) == nil
@@ -118,13 +142,16 @@ func clearLinuxTUNDNS() {
 }
 
 // attachPrivilegedTUNHooks configures Linux DNS for Mihomo's TUN Fake-IP
-// interface. Uses systemd-resolved (resolvectl) when active, and safely falls
-// back to /etc/resolv.conf with automatic backup/restore on non-systemd
-// distributions (Arch without resolved, Alpine/BusyBox, OpenRC, etc.).
+// interface. Uses systemd-resolved (resolvectl) when active, and also manages
+// /etc/resolv.conf (with automatic backup/restore and a lightweight watcher)
+// whenever /etc/resolv.conf bypasses systemd-resolved — such as non-systemd
+// distros (Alpine/BusyBox, OpenRC) or corporate VPN scripts (OpenConnect /
+// vpnc-script / Cisco AnyConnect) that overwrite /etc/resolv.conf directly.
 func attachPrivilegedTUNHooks(ctx context.Context, cfg Config) func() {
 	if os.Geteuid() != 0 || !cfg.Settings.TUN || !cfg.DNS.Enabled || !cfg.DNS.Hijack {
 		return func() {}
 	}
+	hookCtx, hookCancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	var (
 		mu             sync.Mutex
@@ -141,20 +168,21 @@ func attachPrivilegedTUNHooks(ctx context.Context, cfg Config) func() {
 			if iface != "" {
 				break
 			}
-			if ctx.Err() != nil || time.Now().After(deadline) {
+			if hookCtx.Err() != nil || time.Now().After(deadline) {
 				return
 			}
 			select {
-			case <-ctx.Done():
+			case <-hookCtx.Done():
 				return
 			case <-time.After(50 * time.Millisecond):
 			}
 		}
-		if ctx.Err() != nil {
+		if hookCtx.Err() != nil {
 			return
 		}
 		bin := resolvectlBin()
-		if isSystemdResolvedActive(bin) {
+		resolvedActive := isSystemdResolvedActive(bin)
+		if resolvedActive {
 			runResolvectl(bin, "dns", iface, linuxFakeIPNameserver)
 			runResolvectl(bin, linuxResolvedDomainArgs(iface, cfg)...)
 			runResolvectl(bin, "default-route", iface, "true")
@@ -163,15 +191,29 @@ func attachPrivilegedTUNHooks(ctx context.Context, cfg Config) func() {
 			resolvedBin = bin
 			resolvedIface = iface
 			mu.Unlock()
-			return
 		}
-		if applyLinuxResolvConfFallback() {
+		if syncLinuxResolvConf(resolvedActive) {
 			mu.Lock()
 			usedResolvConf = true
 			mu.Unlock()
 		}
+		ticker := time.NewTicker(1 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-hookCtx.Done():
+				return
+			case <-ticker.C:
+				if syncLinuxResolvConf(resolvedActive) {
+					mu.Lock()
+					usedResolvConf = true
+					mu.Unlock()
+				}
+			}
+		}
 	}()
 	return func() {
+		hookCancel()
 		<-done
 		mu.Lock()
 		bin, iface, resolv := resolvedBin, resolvedIface, usedResolvConf

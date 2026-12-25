@@ -66,3 +66,22 @@ func TestLinuxResolvedDomainArgsIncludesProxyDomains(t *testing.T) {
 		}
 	}
 }
+
+func TestResolvConfUsesLoopbackStub(t *testing.T) {
+	cases := []struct {
+		name string
+		data string
+		want bool
+	}{
+		{"systemd-stub", "# generated\nnameserver 127.0.0.53\noptions edns0 trust-ad\nsearch lan\n", true},
+		{"vpnc-corporate", "#@VPNC_GENERATED@\nnameserver 192.168.59.13\nnameserver 192.168.59.14\nsearch office.msk.mtt\n", false},
+		{"mixed-stub-and-corp", "nameserver 127.0.0.53\nnameserver 192.168.59.13\n", false},
+		{"yoru-managed", "# Managed by Yoru TUN\nnameserver 198.18.0.2\n", false},
+		{"empty", "# comment only\n", false},
+	}
+	for _, tc := range cases {
+		if got := resolvConfUsesLoopbackStub([]byte(tc.data)); got != tc.want {
+			t.Fatalf("%s: resolvConfUsesLoopbackStub = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

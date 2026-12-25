@@ -43,3 +43,28 @@ func linuxResolvedDomainArgs(iface string, cfg Config) []string {
 	}
 	return args
 }
+
+// resolvConfUsesLoopbackStub reports whether resolv.conf routes DNS through
+// systemd-resolved's local stub listener (127.0.0.53 / 127.0.0.54). Corporate
+// VPN scripts (vpnc-script / OpenConnect / Cisco AnyConnect) often replace the
+// systemd-resolved symlink with a static file pointing directly at corporate
+// DNS servers, bypassing resolvectl completely.
+func resolvConfUsesLoopbackStub(data []byte) bool {
+	hasStub := false
+	for _, raw := range strings.Split(string(data), "\n") {
+		line := strings.TrimSpace(raw)
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) < 2 || fields[0] != "nameserver" {
+			continue
+		}
+		if fields[1] == "127.0.0.53" || fields[1] == "127.0.0.54" {
+			hasStub = true
+		} else {
+			return false
+		}
+	}
+	return hasStub
+}

@@ -12,6 +12,18 @@ import (
 
 type desktopPlatform struct{}
 
+func init() {
+	// Ubuntu 24.04+ restricts unprivileged user namespaces via AppArmor
+	// (kernel.apparmor_restrict_unprivileged_userns=1), causing WebKitGTK 6.0's
+	// bwrap sandbox helper to abort with SIGTRAP for local/deb/AppImage builds.
+	// Yoru only renders embedded local UI assets.
+	if os.Getenv("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS") == "" {
+		if data, err := os.ReadFile("/proc/sys/kernel/apparmor_restrict_unprivileged_userns"); err == nil && strings.TrimSpace(string(data)) == "1" {
+			_ = os.Setenv("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS", "1")
+		}
+	}
+}
+
 func newPlatform(string) Platform { return &desktopPlatform{} }
 
 // parseCapEffHasNetAdmin checks bit 12 (CAP_NET_ADMIN) in /proc/self/status.
