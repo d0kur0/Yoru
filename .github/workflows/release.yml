@@ -54,6 +54,10 @@ jobs:
             os: darwin
             arch: amd64
             artifact: macos-x64
+          - runner: ubuntu-24.04
+            os: linux
+            arch: amd64
+            artifact: linux-x64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     env:
@@ -84,6 +88,11 @@ jobs:
           npm --prefix frontend run build
       - name: Go checks
         run: node scripts/check-go.mjs
+      - name: Install Linux GTK4 and packaging dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev pkg-config build-essential desktop-file-utils file fuse3 libfuse2t64
       - name: Install Wails
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-beta.8
       - name: Install NSIS
@@ -101,6 +110,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build macOS application and installer
         if: runner.os == 'macOS'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/package.mjs ${{ matrix.os }} ${{ matrix.arch }}
+      - name: Build Linux application and packages
+        if: runner.os == 'Linux'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/package.mjs ${{ matrix.os }} ${{ matrix.arch }}
@@ -127,6 +141,19 @@ jobs:
           ln -s /Applications bin/dmg/Applications
           hdiutil create -volname Yoru -srcfolder bin/dmg -ov -format UDZO "release/Yoru-$version-${{ matrix.artifact }}.dmg"
           hdiutil verify "release/Yoru-$version-${{ matrix.artifact }}.dmg"
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        run: |
+          version=$(node -p "JSON.parse(require('fs').readFileSync('frontend/product.json')).version")
+          mkdir -p release
+          appimage=$(ls bin/*.AppImage | head -n 1)
+          test -n "$appimage"
+          cp "$appimage" "release/Yoru-$version-${{ matrix.artifact }}.AppImage"
+          chmod +x "release/Yoru-$version-${{ matrix.artifact }}.AppImage"
+          cp bin/Yoru.deb "release/Yoru-$version-${{ matrix.artifact }}.deb"
+          cp bin/Yoru.rpm "release/Yoru-$version-${{ matrix.artifact }}.rpm"
+          cp bin/Yoru.pkg.tar.zst "release/Yoru-$version-${{ matrix.artifact }}.pkg.tar.zst"
+          dpkg-deb --info "release/Yoru-$version-${{ matrix.artifact }}.deb" | grep -q "Architecture: amd64"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}

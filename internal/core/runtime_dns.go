@@ -7,7 +7,24 @@ import (
 )
 
 func isVPNTunnelInterface(name string) bool {
-	return strings.HasPrefix(name, "utun") || strings.HasPrefix(name, "ipsec") || strings.HasPrefix(name, "ppp")
+	for _, prefix := range []string{"utun", "tun", "cscotun", "wg", "ipsec", "ppp", "tailscale"} {
+		if strings.HasPrefix(name, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// parseLinuxRouteInterface extracts the device name from `ip route get <ip>`
+// (compatible with both iproute2 and BusyBox ip).
+func parseLinuxRouteInterface(output string) string {
+	fields := strings.Fields(output)
+	for i := 0; i+1 < len(fields); i++ {
+		if fields[i] == "dev" {
+			return fields[i+1]
+		}
+	}
+	return ""
 }
 
 func resolverHostIP(base string) net.IP {

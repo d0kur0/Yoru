@@ -7,6 +7,7 @@ export const versionFiles = [
   'frontend/package.json', 'frontend/package-lock.json', 'frontend/product.json',
   'build/config.yml', 'build/windows/info.json', 'build/windows/nsis/wails_tools.nsh',
   'build/darwin/Info.plist', 'build/darwin/Info.dev.plist',
+  'build/linux/nfpm/nfpm.yaml',
 ];
 
 export async function setVersion(version, root = process.cwd()) {
@@ -39,6 +40,8 @@ export async function setVersion(version, root = process.cwd()) {
       }
     } else if (file.endsWith('.nsh')) {
       replace(/(!define INFO_PRODUCTVERSION ")[^"]+(".*)/, `$1${version}$2`);
+    } else if (file.endsWith('nfpm.yaml')) {
+      replace(/(^version: ")[^"]+(".*)/m, `$1${version}$2`);
     } else {
       replace(/(  version: ")[^"]+(".*)/, `$1${version}$2`);
     }

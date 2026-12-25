@@ -1,4 +1,4 @@
-//go:build !windows && !darwin
+//go:build !windows && !darwin && !linux
 
 package core
 
@@ -8,7 +8,7 @@ type desktopPlatform struct{}
 
 func newPlatform(string) Platform { return &desktopPlatform{} }
 func (*desktopPlatform) Autostart(bool, bool, bool) error {
-	return errors.New("Автозапуск пока доступен только в Windows и macOS")
+	return errors.New("Автозапуск пока доступен только в Windows, macOS и Linux")
 }
 func (*desktopPlatform) IsElevated() bool { return true }
 func (*desktopPlatform) Proxy(int) (func() error, error) {

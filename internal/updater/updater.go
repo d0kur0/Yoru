@@ -314,6 +314,9 @@ func assetName(platform, arch, version string) (string, error) {
 	if platform == "darwin" && arch == "arm64" {
 		return "Yoru-" + version + "-macos-arm64.dmg", nil
 	}
+	if platform == "linux" && arch == "amd64" {
+		return "Yoru-" + version + "-linux-x64.AppImage", nil
+	}
 	return "", fmt.Errorf("unsupported platform: %s/%s", platform, arch)
 }
 

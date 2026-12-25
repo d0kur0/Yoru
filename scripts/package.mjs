@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
 
 const [os, arch] = process.argv.slice(2);
-if (!['windows', 'darwin'].includes(os) || !['amd64', 'arm64'].includes(arch)) {
-  throw new Error('Usage: node scripts/package.mjs windows|darwin amd64|arm64');
+if (!['windows', 'darwin', 'linux'].includes(os) || !['amd64', 'arm64'].includes(arch)) {
+  throw new Error('Usage: node scripts/package.mjs windows|darwin|linux amd64|arm64');
 }
 const child = spawn(process.platform === 'win32' ? 'wails3.exe' : 'wails3',
   ['package', `GOOS=${os}`, `ARCH=${arch}`], { stdio: ['ignore', 'pipe', 'pipe'] });

@@ -43,7 +43,7 @@ func main() {
 	app := application.New(application.Options{
 		Name:        product.Name,
 		Services:    []application.Service{application.NewService(appearance), application.NewService(vpn)},
-		Description: "Клиент Mihomo для Windows и macOS.",
+		Description: "Клиент Mihomo для Windows, macOS и Linux.",
 		OnShutdown:  func() { cancel(); _ = manager.Shutdown() },
 		Assets:      application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
 		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},

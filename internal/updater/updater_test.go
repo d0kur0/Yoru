@@ -211,6 +211,7 @@ func TestPlatformSelection(t *testing.T) {
 		{"windows", "amd64", "Yoru-1.2.4-windows-x64-setup.exe"},
 		{"darwin", "amd64", "Yoru-1.2.4-macos-x64.dmg"},
 		{"darwin", "arm64", "Yoru-1.2.4-macos-arm64.dmg"},
+		{"linux", "amd64", "Yoru-1.2.4-linux-x64.AppImage"},
 	}
 	for _, tc := range cases {
 		got, err := assetName(tc.platform, tc.arch, "1.2.4")
@@ -218,7 +219,7 @@ func TestPlatformSelection(t *testing.T) {
 			t.Errorf("%s/%s: %s, %v", tc.platform, tc.arch, got, err)
 		}
 	}
-	if _, err := assetName("linux", "amd64", "1.2.4"); err == nil {
+	if _, err := assetName("freebsd", "amd64", "1.2.4"); err == nil {
 		t.Fatal("accepted unsupported platform")
 	}
 }

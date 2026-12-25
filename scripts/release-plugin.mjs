@@ -10,6 +10,10 @@ export async function verifyRelease(_config, { nextRelease }) {
     `Yoru-${nextRelease.version}-windows-x64-setup.exe`,
     `Yoru-${nextRelease.version}-macos-arm64.dmg`,
     `Yoru-${nextRelease.version}-macos-x64.dmg`,
+    `Yoru-${nextRelease.version}-linux-x64.AppImage`,
+    `Yoru-${nextRelease.version}-linux-x64.deb`,
+    `Yoru-${nextRelease.version}-linux-x64.rpm`,
+    `Yoru-${nextRelease.version}-linux-x64.pkg.tar.zst`,
   ];
   const files = await readdir('release');
   if (files.length !== expected.length || expected.some(file => !files.includes(file))) {
@@ -35,7 +39,9 @@ export function generateNotes() {
   return [
     '### Installers',
     '',
-    'Windows x64: `-setup.exe`. macOS: choose `arm64` for Apple Silicon or `x64` for Intel, open the DMG and drag `Yoru.app` to Applications.',
+    '- **Windows x64:** `-setup.exe`',
+    '- **macOS:** `arm64` (Apple Silicon) or `x64` (Intel) `.dmg` — drag `Yoru.app` to Applications.',
+    '- **Linux x64:** `.deb` (Ubuntu/Debian), `.pkg.tar.zst` (Arch), `.rpm` (Fedora/openSUSE), or universal `.AppImage` (`chmod +x` and run).',
     '',
     '#### macOS first launch',
     '',
@@ -44,6 +50,10 @@ export function generateNotes() {
     '```sh',
     'xattr -dr com.apple.quarantine /Applications/Yoru.app',
     '```',
+    '',
+    '#### Linux TUN permissions',
+    '',
+    'On systemd desktops (Ubuntu, Arch, Fedora), Yoru installs a persistent `yoru-helper.service` once via `pkexec` on first TUN connect. On minimal/non-systemd systems without polkit, grant capabilities once: `sudo setcap cap_net_admin,cap_net_bind_service+ep /path/to/Yoru`.',
     '',
     'SHA-256 checksums are attached in `SHA256SUMS.txt`.',
   ].join('\n');

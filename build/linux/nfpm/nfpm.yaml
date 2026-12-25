@@ -6,10 +6,10 @@
 name: "Yoru"
 arch: ${GOARCH}
 platform: "linux"
-version: "0.1.0"
-section: "default"
+version: "1.7.0"
+section: "net"
 priority: "extra"
-maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
+maintainer: "d0kur0 <d0kur0@users.noreply.github.com>"
 description: "Личный VPN-клиент"
 vendor: "d0kur0"
 homepage: "https://github.com/d0kur0/Yoru"
