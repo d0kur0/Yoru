@@ -11,8 +11,6 @@ import (
 	"time"
 )
 
-const macTUNDNSKey = "State:/Network/Service/local.yoru.tun/DNS"
-
 func hasFakeIPInterface() bool {
 	addrs, err := net.InterfaceAddrs()
 	if err != nil {
@@ -48,14 +46,15 @@ func clearMacTUNDNS() {
 	if os.Geteuid() != 0 {
 		return
 	}
-	_ = runScutilScript("remove " + macTUNDNSKey + "\n")
+	_ = runScutilScript("remove " + macTUNDNSKey + "\nremove " + legacyMacTUNDNSKey + "\n")
 	flushMacDNSCache()
 }
 
 // attachPrivilegedTUNHooks registers a high-priority macOS DynamicStore DNS
-// entry (SearchOrder 0) pointing at Mihomo's TUN DNS (198.18.0.2) so system
-// DNS queries go through Mihomo Fake-IP instead of being hijacked by Cisco
-// AnyConnect (SearchOrder 1). Removed automatically when the TUN session ends.
+// entry (SearchOrder 1 + explicit SupplementalMatchDomains for PROXY domains)
+// pointing at Mihomo's TUN DNS (198.18.0.2) so system DNS queries go through
+// Mihomo Fake-IP instead of being hijacked by Cisco AnyConnect, regardless of
+// connect order. Removed automatically when the TUN session ends.
 func attachPrivilegedTUNHooks(ctx context.Context, cfg Config) func() {
 	if os.Geteuid() != 0 || !cfg.Settings.TUN || !cfg.DNS.Enabled || !cfg.DNS.Hijack {
 		return func() {}
@@ -77,12 +76,7 @@ func attachPrivilegedTUNHooks(ctx context.Context, cfg Config) func() {
 		if ctx.Err() != nil {
 			return
 		}
-		script := "d.init\n" +
-			"d.add ServerAddresses * 198.18.0.2\n" +
-			"d.add SupplementalMatchDomains * \"\"\n" +
-			"d.add SearchOrder # 0\n" +
-			"set " + macTUNDNSKey + "\n"
-		_ = runScutilScript(script)
+		_ = runScutilScript("remove " + legacyMacTUNDNSKey + "\n" + renderMacTUNDNSScript(cfg))
 		flushMacDNSCache()
 	}()
 	return func() {
