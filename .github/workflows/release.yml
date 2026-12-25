@@ -86,13 +86,13 @@ jobs:
           npm --prefix frontend ci
           npm test
           npm --prefix frontend run build
-      - name: Go checks
-        run: node scripts/check-go.mjs
       - name: Install Linux GTK4 and packaging dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev pkg-config build-essential desktop-file-utils file fuse3 libfuse2t64
+      - name: Go checks
+        run: node scripts/check-go.mjs
       - name: Install Wails
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-beta.8
       - name: Install NSIS
