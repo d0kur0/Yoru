@@ -40,7 +40,7 @@ func (m *Manager) reloadConfig(ctx context.Context, c Config) error {
 		return err
 	}
 	document := func(config Config) (map[string]any, error) {
-		data, err := adaptRuntimeConfig(config).YAML(strings.TrimPrefix(m.endpoint, "http://"), m.secret, before.MixedPort)
+		data, err := config.YAML(strings.TrimPrefix(m.endpoint, "http://"), m.secret, before.MixedPort)
 		if err != nil {
 			return nil, err
 		}
@@ -48,11 +48,18 @@ func (m *Manager) reloadConfig(ctx context.Context, c Config) error {
 		err = yaml.Unmarshal(data, &doc)
 		return doc, err
 	}
-	old, err := document(applied)
+	var oldRuntime Config
+	if len(m.appliedRuntime) > 0 && json.Unmarshal(m.appliedRuntime, &oldRuntime) == nil {
+		// Reuse the exact adapted runtime config currently loaded in the core.
+	} else {
+		oldRuntime = m.adaptRuntime(applied)
+	}
+	nextRuntime := m.adaptRuntime(c)
+	old, err := document(oldRuntime)
 	if err != nil {
 		return err
 	}
-	next, err := document(c)
+	next, err := document(nextRuntime)
 	if err != nil {
 		return err
 	}
@@ -109,6 +116,8 @@ func (m *Manager) reloadConfig(ctx context.Context, c Config) error {
 		return rollback(err)
 	}
 	m.applied = runtimeSnapshot(m.config)
+	m.appliedRuntime = runtimeSnapshot(nextRuntime)
+	m.watchRuntimeDNS = needsRuntimeDNSAdaptation(m.config)
 	m.retainedTUN, m.pendingTUN = tun, pendingTUN
 	m.lastError = ""
 	return nil

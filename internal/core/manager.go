@@ -37,6 +37,12 @@ type Manager struct {
 	started          time.Time
 	lastError        string
 	applied          []byte
+	appliedRuntime   []byte
+	watchRuntimeDNS  bool
+	runtimeAdapter   func(Config) Config
+	tunnelSig        func() string
+	dnsWatchEnabled  bool
+	dnsWatchCancel   context.CancelFunc
 	restoreProxy     func() error
 	platform         Platform
 	log              *rotatingLog
@@ -78,7 +84,7 @@ type Connection struct {
 }
 
 func New(dir string) (*Manager, error) {
-	m := &Manager{dir: dir, config: DefaultConfig(), runner: NewDesktopRunner(), client: &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{Proxy: nil}}, downloadClient: &http.Client{Timeout: 4 * time.Minute}, releaseURL: "https://api.github.com/repos/MetaCubeX/mihomo/releases/latest", platform: newPlatform(dir), log: &rotatingLog{dir: filepath.Join(dir, "logs"), settings: *DefaultLogs()}}
+	m := &Manager{dir: dir, config: DefaultConfig(), runner: NewDesktopRunner(), client: &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{Proxy: nil}}, downloadClient: &http.Client{Timeout: 4 * time.Minute}, releaseURL: "https://api.github.com/repos/MetaCubeX/mihomo/releases/latest", platform: newPlatform(dir), log: &rotatingLog{dir: filepath.Join(dir, "logs"), settings: *DefaultLogs()}, runtimeAdapter: adaptRuntimeConfig, tunnelSig: networkTunnelSignature, dnsWatchEnabled: runtimeDNSWatchEnabled}
 	m.lifetime, m.cancel = context.WithCancel(context.Background())
 	m.downloadClient.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 8 {
@@ -215,7 +221,7 @@ func (m *Manager) startLocked(ctx context.Context) (err error) {
 	}
 	m.secret = hex.EncodeToString(secret)
 	address := fmt.Sprintf("127.0.0.1:%d", controller)
-	runtimeConfig := adaptRuntimeConfig(m.config)
+	runtimeConfig := m.adaptRuntime(m.config)
 	config, e := runtimeConfig.YAML(address, m.secret, port)
 	if e != nil {
 		return e
@@ -258,10 +264,13 @@ func (m *Manager) startLocked(ctx context.Context) (err error) {
 		if m.process != p {
 			return
 		}
+		m.stopRuntimeDNSWatcherLocked()
 		m.process = nil
 		m.privilegedCore = false
 		m.endpoint = ""
 		m.started = time.Time{}
+		m.appliedRuntime = nil
+		m.watchRuntimeDNS = false
 		if err != nil {
 			m.lastError = "Процесс Mihomo завершился с ошибкой. Проверьте журнал ядра"
 		}
@@ -311,12 +320,16 @@ func (m *Manager) startLocked(ctx context.Context) (err error) {
 	}
 	m.started = time.Now()
 	m.applied = runtimeSnapshot(m.config)
+	m.appliedRuntime = runtimeSnapshot(runtimeConfig)
+	m.watchRuntimeDNS = needsRuntimeDNSAdaptation(m.config)
 	m.retainedTUN = nil
 	m.pendingTUN = false
+	m.startRuntimeDNSWatcherLocked(p, done)
 	return nil
 }
 func (m *Manager) stop() error {
 	var result error
+	m.stopRuntimeDNSWatcherLocked()
 	// Stop sending applications to the local proxy while it is still available.
 	if m.restoreProxy != nil {
 		result = errors.Join(result, m.restoreProxy())
@@ -342,6 +355,8 @@ func (m *Manager) stop() error {
 			m.privilegedCore = false
 			m.endpoint = ""
 			m.started = time.Time{}
+			m.appliedRuntime = nil
+			m.watchRuntimeDNS = false
 		case <-time.After(5 * time.Second):
 			return errors.New("Mihomo не завершился; повторите остановку")
 		}
