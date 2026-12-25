@@ -1,3 +1,35 @@
+## [1.8.0](https://github.com/d0kur0/Yoru/compare/v1.7.0...v1.8.0) (2026-12-25)
+
+### Features
+
+* **linux:** add Linux desktop support with privileged TUN helper, DNS integration, and release packages ([f111ec9](https://github.com/d0kur0/Yoru/commit/f111ec915621096ec560b04e4c4de64d5317551b))
+
+### Bug Fixes
+
+* **ci:** install GTK4/WebKitGTK before Go checks on Linux runner ([d9db528](https://github.com/d0kur0/Yoru/commit/d9db5288ea88f9277ef62661fd7ad06aa8b05377))
+* **linux:** attach TUN DNS hooks when running directly with root privileges ([352c4ae](https://github.com/d0kur0/Yoru/commit/352c4aea7158b2ee6577467329b9d65ec9d23fbf))
+
+
+### Installers
+
+- **Windows x64:** `-setup.exe`
+- **macOS:** `arm64` (Apple Silicon) or `x64` (Intel) `.dmg` — drag `Yoru.app` to Applications.
+- **Linux x64:** `.deb` (Ubuntu/Debian), `.pkg.tar.zst` (Arch), `.rpm` (Fedora/openSUSE), or universal `.AppImage` (`chmod +x` and run).
+
+#### macOS first launch
+
+These open-source builds are unsigned (macOS uses an ad-hoc signature without Apple notarization), so macOS Gatekeeper blocks the first launch. After moving `Yoru.app` to `/Applications`, run once in Terminal:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Yoru.app
+```
+
+#### Linux TUN permissions
+
+On systemd desktops (Ubuntu, Arch, Fedora), Yoru installs a persistent `yoru-helper.service` once via `pkexec` on first TUN connect. On minimal/non-systemd systems without polkit, grant capabilities once: `sudo setcap cap_net_admin,cap_net_bind_service+ep /path/to/Yoru`.
+
+SHA-256 checksums are attached in `SHA256SUMS.txt`.
+
 ## [1.7.0](https://github.com/d0kur0/Yoru/compare/v1.6.0...v1.7.0) (2026-12-25)
 
 ### Features
