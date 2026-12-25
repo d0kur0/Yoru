@@ -1,3 +1,30 @@
+## [1.8.1](https://github.com/d0kur0/Yoru/compare/v1.8.0...v1.8.1) (2026-12-25)
+
+### Bug Fixes
+
+* **linux:** handle Cisco vpnc-script resolv.conf override and Ubuntu AppArmor WebKit sandbox ([ef2e761](https://github.com/d0kur0/Yoru/commit/ef2e7611a735870fc7b12bf75a1843feb1fe2b34))
+
+
+### Installers
+
+- **Windows x64:** `-setup.exe`
+- **macOS:** `arm64` (Apple Silicon) or `x64` (Intel) `.dmg` — drag `Yoru.app` to Applications.
+- **Linux x64:** `.deb` (Ubuntu/Debian), `.pkg.tar.zst` (Arch), `.rpm` (Fedora/openSUSE), or universal `.AppImage` (`chmod +x` and run).
+
+#### macOS first launch
+
+These open-source builds are unsigned (macOS uses an ad-hoc signature without Apple notarization), so macOS Gatekeeper blocks the first launch. After moving `Yoru.app` to `/Applications`, run once in Terminal:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Yoru.app
+```
+
+#### Linux TUN permissions
+
+On systemd desktops (Ubuntu, Arch, Fedora), Yoru installs a persistent `yoru-helper.service` once via `pkexec` on first TUN connect. On minimal/non-systemd systems without polkit, grant capabilities once: `sudo setcap cap_net_admin,cap_net_bind_service+ep /path/to/Yoru`.
+
+SHA-256 checksums are attached in `SHA256SUMS.txt`.
+
 ## [1.8.0](https://github.com/d0kur0/Yoru/compare/v1.7.0...v1.8.0) (2026-12-25)
 
 ### Features
