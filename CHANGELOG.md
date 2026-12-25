@@ -1,3 +1,29 @@
+## [1.7.0](https://github.com/d0kur0/Yoru/compare/v1.6.0...v1.7.0) (2026-12-25)
+
+### Features
+
+* **subscriptions:** send HWID headers for Remnawave compatibility and flush macOS DNS cache ([47115f2](https://github.com/d0kur0/Yoru/commit/47115f2d10df8d8811e75259c476f9f513b07bf1))
+
+### Bug Fixes
+
+* **macos:** auto-sync corporate DNS interfaces on VPN tunnel changes ([e7a2229](https://github.com/d0kur0/Yoru/commit/e7a2229cbef6707db47db00909266745aa4d16b1))
+* **macos:** register per-domain SupplementalMatchDomains with SearchOrder 1 for Yoru TUN DNS ([794ee55](https://github.com/d0kur0/Yoru/commit/794ee55b790f66bf54f19ced94f565f55a11d9b3))
+
+
+### Installers
+
+Windows x64: `-setup.exe`. macOS: choose `arm64` for Apple Silicon or `x64` for Intel, open the DMG and drag `Yoru.app` to Applications.
+
+#### macOS first launch
+
+These open-source builds are unsigned (macOS uses an ad-hoc signature without Apple notarization), so macOS Gatekeeper blocks the first launch. After moving `Yoru.app` to `/Applications`, run once in Terminal:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Yoru.app
+```
+
+SHA-256 checksums are attached in `SHA256SUMS.txt`.
+
 ## [1.6.0](https://github.com/d0kur0/Yoru/compare/v1.5.4...v1.6.0) (2026-12-24)
 
 ### Features
