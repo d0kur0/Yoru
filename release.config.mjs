@@ -18,7 +18,40 @@ export default {
       message: 'chore(release): ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}',
     }],
     ['@semantic-release/github', {
-      assets: ['release/*'],
+      assets: [
+        {
+          path: 'release/Yoru-*-macos-arm64.dmg',
+          label: 'macOS — Apple Silicon (M1 / M2 / M3 / M4, с 2020 года) (.dmg)',
+        },
+        {
+          path: 'release/Yoru-*-macos-x64.dmg',
+          label: 'macOS — Intel (старые Mac до 2020 года) (.dmg)',
+        },
+        {
+          path: 'release/Yoru-*-windows-x64-setup.exe',
+          label: 'Windows 10 / 11 (64-bit, установщик .exe)',
+        },
+        {
+          path: 'release/Yoru-*-linux-x64.deb',
+          label: 'Linux — Ubuntu / Debian / Mint (.deb)',
+        },
+        {
+          path: 'release/Yoru-*-linux-x64.pkg.tar.zst',
+          label: 'Linux — Arch / Manjaro / EndeavourOS (.pkg.tar.zst)',
+        },
+        {
+          path: 'release/Yoru-*-linux-x64.rpm',
+          label: 'Linux — Fedora / RHEL / openSUSE (.rpm)',
+        },
+        {
+          path: 'release/Yoru-*-linux-x64.AppImage',
+          label: 'Linux — универсальный для любого дистрибутива (.AppImage)',
+        },
+        {
+          path: 'release/SHA256SUMS.txt',
+          label: 'SHA-256 контрольные суммы (SHA256SUMS.txt)',
+        },
+      ],
       successComment: false,
       failComment: false,
       failTitle: false,

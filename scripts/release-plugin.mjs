@@ -35,26 +35,49 @@ export async function prepare(_config, { nextRelease }) {
   await writeFile('release/SHA256SUMS.txt', `${lines.join('\n')}\n`);
 }
 
-export function generateNotes() {
+export function generateNotes(_config, context = {}) {
+  const version = context?.nextRelease?.version || '';
+  const tag = context?.nextRelease?.gitTag || (version ? `v${version}` : '');
+  const link = (file) => (
+    version && tag
+      ? `[${file}](https://github.com/d0kur0/Yoru/releases/download/${tag}/${file})`
+      : `\`${file}\``
+  );
+  const v = version || '<версия>';
+
   return [
-    '### Installers',
+    '### Что скачать',
     '',
-    '- **Windows x64:** `-setup.exe`',
-    '- **macOS:** `arm64` (Apple Silicon) or `x64` (Intel) `.dmg` — drag `Yoru.app` to Applications.',
-    '- **Linux x64:** `.deb` (Ubuntu/Debian), `.pkg.tar.zst` (Arch), `.rpm` (Fedora/openSUSE), or universal `.AppImage` (`chmod +x` and run).',
+    '| Система | Какой файл выбрать |',
+    '| :--- | :--- |',
+    `| **macOS (Apple Silicon — M1 / M2 / M3 / M4)** · почти все Mac с 2020 года | ${link(`Yoru-${v}-macos-arm64.dmg`)} |`,
+    `| **macOS (Intel)** · старые Mac до 2020 года | ${link(`Yoru-${v}-macos-x64.dmg`)} |`,
+    `| **Windows 10 / 11 (64-bit)** · обычный установщик | ${link(`Yoru-${v}-windows-x64-setup.exe`)} |`,
+    `| **Linux — Ubuntu / Debian / Mint** | ${link(`Yoru-${v}-linux-x64.deb`)} |`,
+    `| **Linux — Arch / Manjaro / EndeavourOS** | ${link(`Yoru-${v}-linux-x64.pkg.tar.zst`)} |`,
+    `| **Linux — Fedora / RHEL / openSUSE** | ${link(`Yoru-${v}-linux-x64.rpm`)} |`,
+    `| **Linux — любой дистрибутив (универсальный)** | ${link(`Yoru-${v}-linux-x64.AppImage`)} |`,
     '',
-    '#### macOS first launch',
+    '> **Как узнать, какой у вас Mac:** нажмите на яблоко **** в левом верхнем углу → **«Об этом Mac»** → строка **Чип / Процессор** (`Apple M1/M2/M3/M4` → Apple Silicon, `Intel` → Intel).',
     '',
-    'These open-source builds are unsigned (macOS uses an ad-hoc signature without Apple notarization), so macOS Gatekeeper blocks the first launch. After moving `Yoru.app` to `/Applications`, run once in Terminal:',
+    '#### Первый запуск на macOS',
+    '',
+    'Перетащите `Yoru.app` в папку **Программы (Applications)**. Сборка open-source и не подписана платным сертификатом Apple Developer, поэтому macOS может не дать открыть её с первого раза. Выполните один раз в **Терминале**:',
     '',
     '```sh',
     'xattr -dr com.apple.quarantine /Applications/Yoru.app',
     '```',
     '',
-    '#### Linux TUN permissions',
+    '*(Если выдаст `Permission denied` — добавьте `sudo` в начало и введите пароль от Mac.)*',
     '',
-    'On systemd desktops (Ubuntu, Arch, Fedora), Yoru installs a persistent `yoru-helper.service` once via `pkexec` on first TUN connect. On minimal/non-systemd systems without polkit, grant capabilities once: `sudo setcap cap_net_admin,cap_net_bind_service+ep /path/to/Yoru`.',
+    '#### Первый запуск на Windows',
     '',
-    'SHA-256 checksums are attached in `SHA256SUMS.txt`.',
+    'Если всплывёт **Windows SmartScreen**, нажмите **«Подробнее» → «Выполнить в любом случае»**. Для работы TUN-режима подтвердите запрос прав администратора (UAC).',
+    '',
+    '#### Права TUN на Linux',
+    '',
+    'На дистрибутивах с `systemd` (Ubuntu, Arch, Fedora) при первом включении TUN Yoru один раз запросит пароль через `pkexec` и поставит фоновую службу `yoru-helper.service`. На системах без `systemd`/polkit можно один раз выдать права на бинарник: `sudo setcap cap_net_admin,cap_net_bind_service+ep /usr/local/bin/Yoru`.',
+    '',
+    'Контрольные суммы SHA-256 приложены в `SHA256SUMS.txt`.',
   ].join('\n');
 }

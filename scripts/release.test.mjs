@@ -31,7 +31,9 @@ test('release preset renders notes with the installed changelog writer', async (
   assert.match(notes, /1\.0\.0/);
 });
 
-test('installer release notes include macOS quarantine bypass command', () => {
-  const notes = generateInstallerNotes();
+test('installer release notes include macOS quarantine bypass command and direct links', () => {
+  const notes = generateInstallerNotes({}, { nextRelease: { version: '1.8.1', gitTag: 'v1.8.1' } });
   assert.match(notes, /xattr -dr com\.apple\.quarantine \/Applications\/Yoru\.app/);
+  assert.match(notes, /Apple Silicon/);
+  assert.match(notes, /https:\/\/github\.com\/d0kur0\/Yoru\/releases\/download\/v1\.8\.1\/Yoru-1\.8\.1-macos-arm64\.dmg/);
 });
