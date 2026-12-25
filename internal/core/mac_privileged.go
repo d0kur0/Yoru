@@ -33,7 +33,7 @@ type PrivilegedRunner interface {
 }
 
 const (
-	privilegedProtocolVersion = 2
+	privilegedProtocolVersion = 3
 	privilegedCoreFlag        = "--privileged-core-session"
 	privilegedDaemonFlag      = "--privileged-core-daemon"
 	privilegedInstallFlag     = "--install-privileged-daemon"

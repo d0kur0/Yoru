@@ -70,11 +70,19 @@ func readLimit(r io.Reader, limit int64) ([]byte, error) {
 	return b, nil
 }
 func get(ctx context.Context, client *http.Client, address string, limit int64) ([]byte, error) {
+	return getWithHeaders(ctx, client, address, limit, nil)
+}
+func getWithHeaders(ctx context.Context, client *http.Client, address string, limit int64, headers map[string]string) ([]byte, error) {
 	req, e := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if e != nil {
 		return nil, e
 	}
 	req.Header.Set("User-Agent", "Mihomo-Desktop")
+	for k, v := range headers {
+		if v != "" {
+			req.Header.Set(k, v)
+		}
+	}
 	res, e := client.Do(req)
 	if e != nil {
 		return nil, errors.New("Не удалось загрузить данные: проверьте соединение")

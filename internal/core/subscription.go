@@ -117,7 +117,7 @@ func ParseLink(raw string) (Server, error) {
 	if q.Get("type") == "xhttp" || q.Get("type") == "grpc" {
 		return extendedTransport(raw, s, q)
 	}
-	if transport := q.Get("type"); transport != "" && transport != "tcp" && transport != "ws" {
+	if transport := q.Get("type"); transport != "" && transport != "tcp" && transport != "raw" && transport != "ws" {
 		return s, fmt.Errorf("Транспорт %s добавляйте через YAML-подписку", transport)
 	}
 	if s.Protocol == "Hysteria2" {
@@ -257,7 +257,7 @@ func (m *Manager) FetchSubscription(ctx context.Context, source Subscription) ([
 	}
 	ctx, cancel := m.operation(ctx, 45*time.Second)
 	defer cancel()
-	data, err := get(ctx, m.downloadClient, source.URL, 2<<20)
+	data, err := getWithHeaders(ctx, m.downloadClient, source.URL, 2<<20, subscriptionDeviceHeaders(m.dir))
 	if err != nil {
 		return nil, err
 	}
@@ -279,7 +279,7 @@ func (m *Manager) UpdateSubscription(ctx context.Context, id string) (Config, er
 	}
 	ctx, cancel := m.operation(ctx, 45*time.Second)
 	defer cancel()
-	b, e := get(ctx, m.downloadClient, source.URL, 2<<20)
+	b, e := getWithHeaders(ctx, m.downloadClient, source.URL, 2<<20, subscriptionDeviceHeaders(m.dir))
 	if e != nil {
 		return Config{}, e
 	}

@@ -34,11 +34,22 @@ func runScutilScript(script string) error {
 	return cmd.Run()
 }
 
+func flushMacDNSCache() {
+	if os.Geteuid() != 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	_ = exec.CommandContext(ctx, "/usr/bin/dscacheutil", "-flushcache").Run()
+	_ = exec.CommandContext(ctx, "/usr/bin/killall", "-HUP", "mDNSResponder").Run()
+}
+
 func clearMacTUNDNS() {
 	if os.Geteuid() != 0 {
 		return
 	}
 	_ = runScutilScript("remove " + macTUNDNSKey + "\n")
+	flushMacDNSCache()
 }
 
 // attachPrivilegedTUNHooks registers a high-priority macOS DynamicStore DNS
@@ -72,6 +83,7 @@ func attachPrivilegedTUNHooks(ctx context.Context, cfg Config) func() {
 			"d.add SearchOrder # 0\n" +
 			"set " + macTUNDNSKey + "\n"
 		_ = runScutilScript(script)
+		flushMacDNSCache()
 	}()
 	return func() {
 		<-done
