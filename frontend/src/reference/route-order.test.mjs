@@ -1,6 +1,15 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeRouteIds, normalizeRouteOrder, appendRoute, removeRoute, moveRoute} from './route-order.js';
+import {
+  normalizeRouteIds,
+  normalizeRouteOrder,
+  appendRoute,
+  insertRoute,
+  removeRoute,
+  moveRoute,
+  moveRouteToEdge,
+  moveRouteBefore,
+} from './route-order.js';
 
 const config = {sets:[{id:'s1'},{id:'s2'}],rules:[{id:'r1'},{id:'r2'}]};
 const labels = order => order.map(ref => `${ref.kind}:${ref.id}`);
@@ -33,6 +42,27 @@ test('remove and move work across kinds without mutating source', () => {
   const deleted = {...ordered,sets:[{id:'s2'}]};
   assert.deepEqual(labels(removeRoute(deleted,'set','s1')),['set:s2','rule:r1','rule:r2']);
   assert.deepEqual(labels(ordered.routeOrder),['set:s1','set:s2','rule:r1','rule:r2']);
+});
+
+test('insertRoute supports top, bottom, and before-ref without mutating source', () => {
+  const ordered = {
+    sets: [{id:'s1'},{id:'s2'}],
+    rules: [{id:'r1'},{id:'r2'},{id:'r3'}],
+    routeOrder: [{kind:'set',id:'s1'},{kind:'set',id:'s2'},{kind:'rule',id:'r1'},{kind:'rule',id:'r2'}],
+  };
+  assert.deepEqual(labels(insertRoute(ordered, 'rule', 'r3', 'top')),
+    ['rule:r3','set:s1','set:s2','rule:r1','rule:r2']);
+  assert.deepEqual(labels(insertRoute(ordered, 'rule', 'r3', 'bottom')),
+    ['set:s1','set:s2','rule:r1','rule:r2','rule:r3']);
+  assert.deepEqual(labels(insertRoute(ordered, 'rule', 'r3', {before:{kind:'set',id:'s2'}})),
+    ['set:s1','rule:r3','set:s2','rule:r1','rule:r2']);
+});
+
+test('moveRouteToEdge and moveRouteBefore reorder accurately', () => {
+  const ordered = {...config,routeOrder:normalizeRouteOrder(config)};
+  assert.deepEqual(labels(moveRouteToEdge(ordered,'rule','r2','top')),['rule:r2','set:s1','set:s2','rule:r1']);
+  assert.deepEqual(labels(moveRouteToEdge(ordered,'set','s1','bottom')),['set:s2','rule:r1','rule:r2','set:s1']);
+  assert.deepEqual(labels(moveRouteBefore(ordered,'rule','r2',{kind:'set',id:'s2'})),['set:s1','rule:r2','set:s2','rule:r1']);
 });
 
 test('legacy rules with missing and duplicate IDs retain every row deterministically', () => {
