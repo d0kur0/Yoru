@@ -6,7 +6,7 @@
 name: "Yoru"
 arch: ${GOARCH}
 platform: "linux"
-version: "1.8.1"
+version: "1.9.0"
 section: "net"
 priority: "extra"
 maintainer: "d0kur0 <d0kur0@users.noreply.github.com>"

@@ -1,3 +1,51 @@
+## [1.9.0](https://github.com/d0kur0/Yoru/compare/v1.8.1...v1.9.0) (2026-12-27)
+
+### Features
+
+* **cli:** add local control API, yoru-ctl client, and Yoru ctl subcommand ([1d30122](https://github.com/d0kur0/Yoru/commit/1d30122afd2bbfd25a4f2f0ab17f0d0d797c6871))
+* **ui:** redesign routing rules workspace with inline sets, route tester, and draft mode ([a20b8df](https://github.com/d0kur0/Yoru/commit/a20b8dfb3f1f7c2008e2fabec98435777d44f626))
+
+
+### Что скачать
+
+| Система | Какой файл выбрать |
+| :--- | :--- |
+| **macOS (Apple Silicon — M1 / M2 / M3 / M4)** · почти все Mac с 2020 года | [Yoru-1.9.0-macos-arm64.dmg](https://github.com/d0kur0/Yoru/releases/download/v1.9.0/Yoru-1.9.0-macos-arm64.dmg) |
+| **macOS (Intel)** · старые Mac до 2020 года | [Yoru-1.9.0-macos-x64.dmg](https://github.com/d0kur0/Yoru/releases/download/v1.9.0/Yoru-1.9.0-macos-x64.dmg) |
+| **Windows 10 / 11 (64-bit)** · обычный установщик | [Yoru-1.9.0-windows-x64-setup.exe](https://github.com/d0kur0/Yoru/releases/download/v1.9.0/Yoru-1.9.0-windows-x64-setup.exe) |
+| **Linux — Ubuntu / Debian / Mint** | [Yoru-1.9.0-linux-x64.deb](https://github.com/d0kur0/Yoru/releases/download/v1.9.0/Yoru-1.9.0-linux-x64.deb) |
+| **Linux — Arch / Manjaro / EndeavourOS** | [Yoru-1.9.0-linux-x64.pkg.tar.zst](https://github.com/d0kur0/Yoru/releases/download/v1.9.0/Yoru-1.9.0-linux-x64.pkg.tar.zst) |
+| **Linux — Fedora / RHEL / openSUSE** | [Yoru-1.9.0-linux-x64.rpm](https://github.com/d0kur0/Yoru/releases/download/v1.9.0/Yoru-1.9.0-linux-x64.rpm) |
+| **Linux — любой дистрибутив (универсальный)** | [Yoru-1.9.0-linux-x64.AppImage](https://github.com/d0kur0/Yoru/releases/download/v1.9.0/Yoru-1.9.0-linux-x64.AppImage) |
+
+> **Как узнать, какой у вас Mac:** нажмите на яблоко **** в левом верхнем углу → **«Об этом Mac»** → строка **Чип / Процессор** (`Apple M1/M2/M3/M4` → Apple Silicon, `Intel` → Intel).
+
+#### Первый запуск на macOS
+
+Перетащите `Yoru.app` в папку **Программы (Applications)**. Сборка open-source и не подписана платным сертификатом Apple Developer, поэтому macOS может не дать открыть её с первого раза. Выполните один раз в **Терминале**:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Yoru.app
+```
+
+Если выдаст ошибку `Permission denied`, выполните ту же команду с `sudo`:
+
+```sh
+sudo xattr -dr com.apple.quarantine /Applications/Yoru.app
+```
+
+Потребуется ввести пароль от Mac *(когда вы его будете вводить, его не будет видно — не появятся даже звёздочки, так устроено в macOS/Unix; просто введите пароль и нажмите Enter)*.
+
+#### Первый запуск на Windows
+
+Если всплывёт **Windows SmartScreen**, нажмите **«Подробнее» → «Выполнить в любом случае»**. Для работы TUN-режима подтвердите запрос прав администратора (UAC).
+
+#### Права TUN на Linux
+
+На дистрибутивах с `systemd` (Ubuntu, Arch, Fedora) при первом включении TUN Yoru один раз запросит пароль через `pkexec` и поставит фоновую службу `yoru-helper.service`. На системах без `systemd`/polkit можно один раз выдать права на бинарник: `sudo setcap cap_net_admin,cap_net_bind_service+ep /usr/local/bin/Yoru`.
+
+Контрольные суммы SHA-256 приложены в `SHA256SUMS.txt`.
+
 ## [1.8.1](https://github.com/d0kur0/Yoru/compare/v1.8.0...v1.8.1) (2026-12-25)
 
 ### Bug Fixes
