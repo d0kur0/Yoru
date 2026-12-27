@@ -127,6 +127,7 @@ jobs:
         run: |
           $version = (Get-Content frontend/product.json | ConvertFrom-Json).version
           $binary = Get-Item bin/Yoru.exe
+          if (!(Test-Path -LiteralPath bin/yoru-ctl.exe -PathType Leaf)) { throw 'Missing yoru-ctl.exe' }
           if ($binary.VersionInfo.ProductVersion -ne $version) { throw 'Executable version mismatch' }
           New-Item release -ItemType Directory -Force | Out-Null
           Copy-Item bin/Yoru-amd64-installer.exe "release/Yoru-$version-windows-x64-setup.exe"
@@ -135,6 +136,7 @@ jobs:
         run: |
           version=$(node -p "JSON.parse(require('fs').readFileSync('frontend/product.json')).version")
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' bin/Yoru.app/Contents/Info.plist)" = "$version"
+          test -x bin/Yoru.app/Contents/MacOS/yoru-ctl
           codesign --verify --deep --strict bin/Yoru.app
           mkdir -p release bin/dmg
           cp -R bin/Yoru.app bin/dmg/
@@ -146,6 +148,7 @@ jobs:
         run: |
           version=$(node -p "JSON.parse(require('fs').readFileSync('frontend/product.json')).version")
           mkdir -p release
+          test -x bin/yoru-ctl
           appimage=$(ls bin/*.AppImage | head -n 1)
           test -n "$appimage"
           cp "$appimage" "release/Yoru-$version-${{ matrix.artifact }}.AppImage"
@@ -154,6 +157,7 @@ jobs:
           cp bin/Yoru.rpm "release/Yoru-$version-${{ matrix.artifact }}.rpm"
           cp bin/Yoru.pkg.tar.zst "release/Yoru-$version-${{ matrix.artifact }}.pkg.tar.zst"
           dpkg-deb --info "release/Yoru-$version-${{ matrix.artifact }}.deb" | grep -q "Architecture: amd64"
+          dpkg-deb --contents "release/Yoru-$version-${{ matrix.artifact }}.deb" | grep -E '/usr/local/bin/yoru-ctl$'
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}

@@ -1,6 +1,12 @@
 version: '3'
 
 tasks:
+  build:ctl:
+    summary: Builds the standalone console client without GUI resources
+    internal: true
+    cmds:
+      - 'CGO_ENABLED=0 GOOS={{.CTL_OS}} GOARCH={{.CTL_ARCH}} go build -buildvcs=false {{if ne .DEV "true"}}-trimpath -ldflags="-w -s" {{end}}-o "{{.CTL_OUTPUT}}" ./cmd/yoru-ctl'
+
   go:mod:tidy:
     summary: Runs `go mod tidy`
     internal: true

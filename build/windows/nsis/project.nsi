@@ -153,6 +153,11 @@ Section
     ClearErrors
     !insertmacro wails.files
     IfErrors installFailed
+    !ifdef YORU_CTL_BINARY
+    File "/oname=yoru-ctl.exe" "${YORU_CTL_BINARY}"
+    IfErrors installFailed
+    IfFileExists "$INSTDIR\yoru-ctl.exe" +1 installFailed
+    !endif
     IfFileExists "$INSTDIR\Yoru.exe" filesReady installFailed
     filesReady:
 

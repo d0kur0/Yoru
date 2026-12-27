@@ -101,7 +101,8 @@ func main() {
 	}
 
 	nsisDir := filepath.Join("build", "windows", "nsis")
-	cmd := exec.Command(makensis, "-DYORU_UPDATE_SMOKE="+root, "-DARG_WAILS_AMD64_BINARY="+newBinary, "project.nsi")
+	cmd := exec.Command(makensis, "-DYORU_UPDATE_SMOKE="+root, "-DWAILS_INSTALL_SCOPE=user",
+		"-DARG_WAILS_AMD64_BINARY="+newBinary, "-DYORU_CTL_BINARY="+oldBinary, "project.nsi")
 	cmd.Dir = nsisDir
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("compile smoke installer: %v\n%s", err, output)
@@ -168,6 +169,13 @@ func main() {
 			}
 			if !bytes.Equal(got, want) {
 				t.Fatal("installed executable does not match expected version")
+			}
+			cli, cliErr := os.ReadFile(filepath.Join(installDir, "yoru-ctl.exe"))
+			if test.wantUpdate && (cliErr != nil || !bytes.Equal(cli, oldContent)) {
+				t.Fatal("installer did not copy the CLI marker")
+			}
+			if !test.wantUpdate && !os.IsNotExist(cliErr) {
+				t.Fatal("failed update installed the CLI marker")
 			}
 			if !test.wantUpdate {
 				if _, err := os.Stat(marker); !os.IsNotExist(err) {

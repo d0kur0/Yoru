@@ -19,6 +19,8 @@ release: "1"
 contents:
   - src: "./bin/Yoru"
     dst: "/usr/local/bin/Yoru"
+  - src: "./bin/yoru-ctl"
+    dst: "/usr/local/bin/yoru-ctl"
   - src: "./build/appicon.png"
     dst: "/usr/share/icons/hicolor/128x128/apps/Yoru.png"
   - src: "./build/linux/Yoru.desktop"

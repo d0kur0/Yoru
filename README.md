@@ -10,6 +10,7 @@
   <a href="https://github.com/d0kur0/Yoru/releases/latest"><b>Скачать</b></a> ·
   <a href="#cisco-vpn-и-yoru">Cisco VPN</a> ·
   <a href="docs/MACOS.md">macOS и TUN</a> ·
+  <a href="docs/CLI.md">Управление через yoru-ctl</a> ·
   <a href="#интерфейс">Интерфейс</a> ·
   <a href="docs/DEVELOPMENT.md">Разработка</a> ·
   <a href="docs/RELEASING.md">Релизы</a> ·
